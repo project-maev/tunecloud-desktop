@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>TuneCloud</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 15px -apple-system, "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; text-align: center; }
+  h1 { font-size: 22px; font-weight: 700; margin: 0; }
+  p { margin: 0; color: rgba(255,255,255,.6); }
+  button { margin-top: 10px; font: inherit; font-weight: 600; color: #000; background: #fff; border: 0; border-radius: 999px; padding: 11px 26px; cursor: pointer; }
+</style>
+</head>
+<body>
+  <h1 id="t">Нет подключения к интернету</h1>
+  <p id="d">Проверьте интернет — TuneCloud откроется сам.</p>
+  <button id="b" type="button">Повторить</button>
+<script>
+  // текст — на языке системы (ru/uk/en, как в плеере)
+  const l = (navigator.language || "ru").slice(0, 2);
+  const T = { uk: ["Немає підключення до інтернету", "Перевірте інтернет — TuneCloud відкриється сам.", "Повторити"],
+              en: ["No internet connection", "Check your connection — TuneCloud will open by itself.", "Retry"] }[l];
+  if (T) { t.textContent = T[0]; d.textContent = T[1]; b.textContent = T[2]; }
+  const to = new URLSearchParams(location.search).get("to");
+  const go = () => { if (to && to.startsWith("https://tune-cloud-1.fly.dev/")) location.href = to; };
+  b.onclick = go;
+  addEventListener("online", go);
+  setInterval(() => navigator.onLine && go(), 15000);
+</script>
+</body>
+</html>

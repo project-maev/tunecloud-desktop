@@ -1,0 +1,100 @@
+{
+  "name": "tunecloud-desktop",
+  "productName": "TuneCloud",
+  "version": "1.0.0",
+  "description": "TuneCloud — музыка из Telegram на компьютере",
+  "author": "TuneCloud",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "icons": "node icons.mjs",
+    "start": "electron .",
+    "mac": "electron-builder --mac --universal",
+    "win": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "app.tunecloud.desktop",
+    "productName": "TuneCloud",
+    "copyright": "TuneCloud",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "offline.html",
+      "package.json"
+    ],
+    "afterSign": "./adhoc-sign.cjs",
+    "publish": null,
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.music",
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "darkModeSupport": true,
+      "minimumSystemVersion": "12.0"
+    },
+    "dmg": {
+      "artifactName": "TuneCloud-mac.dmg",
+      "title": "TuneCloud",
+      "sign": false,
+      "window": {
+        "width": 540,
+        "height": 360
+      },
+      "contents": [
+        {
+          "x": 140,
+          "y": 170
+        },
+        {
+          "x": 400,
+          "y": 170,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ],
+      "format": "ULFO"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "TuneCloud-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TuneCloud",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "electronLanguages": [
+      "ru",
+      "uk",
+      "en"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
