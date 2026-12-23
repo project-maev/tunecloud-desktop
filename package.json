@@ -1,7 +1,7 @@
 {
   "name": "tunecloud-desktop",
   "productName": "TuneCloud",
-  "version": "1.0.0",
+  "version": "0.8.0",
   "description": "TuneCloud — музыка из Telegram на компьютере",
   "author": "TuneCloud",
   "private": true,
@@ -91,7 +91,17 @@
       "ru",
       "uk",
       "en"
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false,
+      "resetAdHocDarwinSignature": true
+    }
   },
   "devDependencies": {
     "electron": "^45.8.2",

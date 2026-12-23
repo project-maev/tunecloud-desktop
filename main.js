@@ -2,7 +2,10 @@
 // (/app, компьютерная версия — music-desk.jsx): сама программа почти не меняется, плеер обновляется с сервера сам.
 // Безопасность: страница — без доступа к компьютеру (contextIsolation, sandbox, без node); в окне открывается ТОЛЬКО наш сервер,
 // остальное (Telegram, оплата, ссылки) — в браузере / приложении Telegram.
-const { app, BrowserWindow, Menu, shell, nativeTheme, session } = require("electron");
+// 23.12 (владелец: «продумай защиты, сделай как правильно»): разрешения — только самому плееру (не рекламе в рамке), реклама сама
+// ничего не открывает (openFromPage), <webview> — никогда, «предохранители» Electron (package.json electronFuses: программу нельзя запустить как node / подложить ей код /
+// подменить её файлы), проверка новой версии раз в сутки (старый Chromium внутри — дыры; ставит человек сам, со страницы выпусков).
+const { app, BrowserWindow, Menu, shell, nativeTheme, session, dialog, net } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -25,6 +28,23 @@ const ours = (url) => {
 const openOutside = (url) => {
   if (/^(https?|tg|mailto):/i.test(url)) shell.openExternal(url).catch(() => {});
 };
+// 23.12 (проверка безопасности): рамки рекламы — внутри окна плеера, их window.open приходит в тот же обработчик. В Electron нет
+// блокировщика всплывающих окон: вредная реклама могла бы САМА открывать в браузере сайты и окна Telegram (tg://proxy…), даже при
+// свёрнутом окне. Своё (плеер) узнаём по адресу-источнику (у плеера Referrer-Policy strict-origin-when-cross-origin, bot.js) — как было;
+// чужое — только http(s), только когда окно перед человеком, и не чаще раза в 5 с.
+let adOpenAt = 0;
+const AD_OPEN_GAP_MS = 5000;
+function openFromPage(url, referrer) {
+  if (ours(referrer)) {
+    if (ours(url)) win?.loadURL(url);
+    else openOutside(url);
+    return;
+  }
+  if (!/^https?:/i.test(url) || !win || !win.isVisible() || !win.isFocused()) return;
+  if (Date.now() - adOpenAt < AD_OPEN_GAP_MS) return;
+  adOpenAt = Date.now();
+  openOutside(url);
+}
 
 // размер и место окна — как закрыли
 const stateFile = () => path.join(app.getPath("userData"), "window.json");
@@ -68,12 +88,11 @@ function createWindow() {
   });
   win.once("ready-to-show", () => win.show());
   win.on("page-title-updated", (e) => e.preventDefault());
-  win.webContents.setVisualZoomLevelLimits(1, 1);
+  win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {}); // окно закрыли раньше, чем страница успела — не ошибка
 
-  // чужие адреса — наружу; свои окна-вкладки (window.open на наш сервер) — тоже в этом окне не плодим
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (ours(url)) win.loadURL(url);
-    else openOutside(url);
+  // чужие адреса — наружу; свои окна-вкладки (window.open на наш сервер) — тоже в этом окне не плодим; реклама — с ограничениями
+  win.webContents.setWindowOpenHandler(({ url, referrer }) => {
+    openFromPage(url, referrer?.url || "");
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => {
@@ -98,6 +117,40 @@ function createWindow() {
   win.loadURL(START);
 }
 
+// НОВАЯ ВЕРСИЯ ПРОГРАММЫ. Плеер обновляется с сервера сам, а оболочка (Chromium внутри) — только новой установкой. Раз в сутки — спросить
+// GitHub, вышла ли новее; вышла — одно окно «Скачать / Позже» (за запуск — один раз). Скачивает и ставит человек сам со страницы выпусков:
+// программа без подписи — молча подменять себя ей нельзя.
+const RELEASES = "https://github.com/project-maev/tunecloud-desktop/releases/latest";
+const LATEST_API = "https://api.github.com/repos/project-maev/tunecloud-desktop/releases/latest";
+const newer = (a, b) => {
+  const x = String(a).replace(/^v/, "").split(".").map(Number);
+  const y = String(b).replace(/^v/, "").split(".").map(Number);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+};
+let updateAsked = false;
+async function checkUpdate() {
+  if (updateAsked) return;
+  try {
+    const r = await net.fetch(LATEST_API, { headers: { accept: "application/vnd.github+json" } });
+    if (!r.ok) return;
+    const tag = (await r.json())?.tag_name;
+    if (!tag || !/^v?\d+\.\d+\.\d+$/.test(tag) || !newer(tag, app.getVersion())) return;
+    updateAsked = true;
+    const { response } = await dialog.showMessageBox(win || undefined, {
+      type: "info",
+      buttons: ["Скачать", "Позже"],
+      defaultId: 0,
+      cancelId: 1,
+      message: "Вышла новая версия TuneCloud",
+      detail: `Сейчас у вас ${app.getVersion()}, новая — ${tag.replace(/^v/, "")}. Скачайте и установите её поверх — музыка и вход сохранятся.`,
+    });
+    if (response === 0) shell.openExternal(RELEASES).catch(() => {});
+  } catch {
+    /* нет сети — спросим завтра */
+  }
+}
+
 function menu() {
   const mac = process.platform === "darwin";
   const tpl = [
@@ -120,14 +173,21 @@ else {
     win.show();
     win.focus();
   });
+  // <webview> (встроенный браузер внутри страницы) — никогда
+  app.on("web-contents-created", (_e, wc) => {
+    wc.on("will-attach-webview", (e) => e.preventDefault());
+  });
   app.whenReady().then(() => {
-    // странице — только то, что нужно плееру: не гасить экран с текстом, копировать ссылку, весь экран
+    // странице — только то, что нужно плееру: не гасить экран с текстом, копировать ссылку, весь экран. Спрашивает именно плеер (наш
+    // адрес), а не реклама в рамке на той же странице: у рамки свой адрес (requestingUrl / requestingOrigin)
     const allow = new Set(["clipboard-sanitized-write", "fullscreen", "screen-wake-lock"]);
-    session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(allow.has(perm) && ours(wc.getURL())));
-    session.defaultSession.setPermissionCheckHandler((wc, perm) => allow.has(perm) && !!wc && ours(wc.getURL()));
+    session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => cb(allow.has(perm) && ours(details?.requestingUrl || wc.getURL())));
+    session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => allow.has(perm) && !!wc && ours(origin || wc.getURL()));
     session.defaultSession.on("will-download", (e) => e.preventDefault()); // файлов не даём (invariants «ЗАГРУЗКИ»)
     menu();
     createWindow();
+    checkUpdate();
+    setInterval(checkUpdate, 24 * 3600_000).unref?.();
   });
   app.on("activate", () => (win ? win.show() : createWindow()));
   app.on("before-quit", () => (quitting = true));
