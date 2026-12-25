@@ -1,4 +1,4 @@
-# Сборка программы TuneCloud для Mac и Windows на GitHub (открытое хранилище — бесплатно) по метке v*; файлы — в выпуск.
+# Сборка программы TuneCloud для Windows на GitHub (открытое хранилище — бесплатно) по метке v*; файлы — в выпуск.
 # Ссылки в плеере: releases/latest/download/TuneCloud-mac.dmg и TuneCloud-Setup.exe (music-desktop-app.jsx).
 name: build
 on:
@@ -11,10 +11,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Mac собирается на MacBook владельца (tools/desktop-release.mjs): у GitHub машин Mac не хватает — 22.12 и 23.12 сборку
+        # отменили «не нашлось машины» через 15 мин
         include:
-          - os: macos-latest
-            cmd: npx electron-builder --mac --universal
-            file: dist/TuneCloud-mac.dmg
           - os: windows-latest
             cmd: npx electron-builder --win --x64
             file: dist/TuneCloud-Setup.exe

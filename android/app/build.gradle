@@ -1,0 +1,45 @@
+// TuneCloud для Android (25.12, владелец): окно Chrome без адресной строки (Trusted Web Activity) с тем же плеером /app —
+// плеер, вход, «Скачанные» без интернета и музыка в фоне — как у значка Chrome; сам файл меняется редко (version.json).
+// Подпись — ключ из секретов GitHub (tools/android-key.sh); без того же ключа новая версия не встанет поверх старой.
+plugins { id "com.android.application" }
+
+def ver = new groovy.json.JsonSlurper().parse(file("../version.json"))
+def site = "https://tune-cloud-1.fly.dev"
+
+android {
+    namespace "app.tunecloud.android"
+    compileSdk 34
+    defaultConfig {
+        applicationId "app.tunecloud.android"
+        minSdk 21
+        targetSdk 34
+        versionCode ver.code
+        versionName ver.name
+        // плеер узнаёт, что он в приложении, и какой оно версии (окно «Вышла новая версия») — music-android-app.js
+        resValue "string", "launchUrl", "${site}/app?android=${ver.code}"
+        resValue "string", "assetStatements", "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"${site}\\\"}}]"
+    }
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("TC_KEYSTORE") ?: "missing.p12")
+            storePassword System.getenv("TC_KEY_PASS")
+            keyAlias "tunecloud"
+            keyPassword System.getenv("TC_KEY_PASS")
+            storeType "pkcs12"
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

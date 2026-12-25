@@ -1,0 +1,54 @@
+# Сборка TuneCloud для Android (android/, 25.12) на GitHub по метке android-v* — открытое хранилище, бесплатно.
+# Подпись — секреты ANDROID_KEYSTORE / ANDROID_KEY_PASS (кладёт владелец: tools/android-key.sh); отпечаток ключа сверяется с
+# android/cert-sha256.txt — чужой ключ = файл не встанет поверх, такой выпуск не выкладываем. Выпуск НЕ «последний» (--latest=false):
+# ссылки программы для компьютера (releases/latest/download/…) не меняются. Ссылка на файл в плеере — music-android-app.js.
+name: android
+on:
+  push:
+    tags: ["android-v*"]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      # действия — точным номером (проверка безопасности 25.12): подменённая метка чужого действия увидела бы ключ подписи навсегда
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "8.9"
+      - name: Ключ подписи
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          test -n "$KEY_B64" || { echo "нет секрета ANDROID_KEYSTORE — владелец: sh tools/android-key.sh"; exit 1; }
+          printf %s "$KEY_B64" | base64 -d > "$RUNNER_TEMP/tc.p12"
+      - name: Сборка
+        working-directory: android
+        env:
+          TC_KEYSTORE: ${{ runner.temp }}/tc.p12
+          TC_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+        run: gradle --no-daemon assembleRelease
+      - name: Проверка подписи
+        run: |
+          rm -f "$RUNNER_TEMP/tc.p12"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          "$BT/apksigner" verify --print-certs "$APK" | tee certs.txt
+          want=$(tr -d ': \n' < android/cert-sha256.txt | tr 'A-F' 'a-f')
+          grep -q "SHA-256 digest: $want" certs.txt || { echo "ключ не тот — выпуск не выкладываю"; exit 1; }
+          "$BT/aapt" dump badging "$APK" | head -3
+          cp "$APK" TuneCloud.apk
+      - name: В выпуск
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --latest=false --title "TuneCloud для Android ${TAG#android-v}" --notes "TuneCloud для Android"
+          gh release upload "$TAG" TuneCloud.apk --clobber
