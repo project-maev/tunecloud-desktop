@@ -1,6 +1,7 @@
-// TuneCloud для Android (25.12, владелец): окно Chrome без адресной строки (Trusted Web Activity) с тем же плеером /app —
-// плеер, вход, «Скачанные» без интернета и музыка в фоне — как у значка Chrome; сам файл меняется редко (version.json).
-// Подпись — ключ из секретов GitHub (tools/android-key.sh); без того же ключа новая версия не встанет поверх старой.
+// TuneCloud для Android. С версии 2 (26.12, владелец: «приложение, а не сайт») — своё окно (WebView) с тем же плеером /app:
+// без Chrome и строки адреса, одна заставка, музыка в фоне и на экране блокировки — своя служба (PlayerService).
+// Плеер обновляется с сервера сам; файл меняется редко (version.json). Подпись — ключ из секретов GitHub (tools/android-key.sh);
+// без того же ключа новая версия не встанет поверх старой.
 plugins { id "com.android.application" }
 
 def ver = new groovy.json.JsonSlurper().parse(file("../version.json"))
@@ -8,17 +9,18 @@ def site = "https://tune-cloud-1.fly.dev"
 
 android {
     namespace "app.tunecloud.android"
-    compileSdk 34
+    compileSdk 35
     defaultConfig {
         applicationId "app.tunecloud.android"
-        minSdk 21
+        minSdk 24
         targetSdk 34
         versionCode ver.code
         versionName ver.name
         // плеер узнаёт, что он в приложении, и какой оно версии (окно «Вышла новая версия») — music-android-app.js
+        buildConfigField "String", "SITE", "\"${site}\""
         resValue "string", "launchUrl", "${site}/app?android=${ver.code}"
-        resValue "string", "assetStatements", "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"${site}\\\"}}]"
     }
+    buildFeatures { buildConfig true }
     signingConfigs {
         release {
             storeFile file(System.getenv("TC_KEYSTORE") ?: "missing.p12")
@@ -41,5 +43,8 @@ android {
 }
 
 dependencies {
-    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+    implementation "androidx.core:core:1.13.1"
+    implementation "androidx.core:core-splashscreen:1.0.1"
+    implementation "androidx.media:media:1.7.0"
+    implementation "androidx.webkit:webkit:1.12.1"
 }

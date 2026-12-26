@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="appName">TuneCloud</string>
+    <string name="channel">Музыка</string>
+    <string name="prev">Предыдущая</string>
+    <string name="play">Играть</string>
+    <string name="pause">Пауза</string>
+    <string name="next">Следующая</string>
+    <string name="noNet">Нет соединения</string>
+    <string name="noNetSub">Проверьте интернет — скачанные песни откроются и без него</string>
+    <string name="retry">Повторить</string>
+    <string name="noApp">Нечем открыть ссылку</string>
 </resources>

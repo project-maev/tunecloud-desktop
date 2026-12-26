@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Значок заставки = логотип плеера (common/logo.js) 116 dp, чуть выше середины — там же, где первая картинка плеера (#tc-pre). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+    <group android:translateX="86" android:translateY="58" android:scaleX="1.16" android:scaleY="1.16">
+        <path android:fillColor="#000000" android:pathData="M22,0 H78 A22,22 0 0 1 100,22 V78 A22,22 0 0 1 78,100 H22 A22,22 0 0 1 0,78 V22 A22,22 0 0 1 22,0 Z" />
+        <group android:translateX="50" android:translateY="50" android:scaleX="0.18235" android:scaleY="0.18235">
+            <group android:translateX="-533" android:translateY="-522">
+                <path android:fillColor="#FFFFFF" android:pathData="M376,495 H376 A13,13 0 0 1 389,508 V536 A13,13 0 0 1 376,549 H376 A13,13 0 0 1 363,536 V508 A13,13 0 0 1 376,495 Z" />
+                <path android:fillColor="#FFFFFF" android:pathData="M690,495 H690 A13,13 0 0 1 703,508 V536 A13,13 0 0 1 690,549 H690 A13,13 0 0 1 677,536 V508 A13,13 0 0 1 690,495 Z" />
+                <path android:fillColor="#FFFFFF" android:pathData="M441,442 H441 A27,27 0 0 1 468,469 V573 A27,27 0 0 1 441,600 H441 A27,27 0 0 1 414,573 V469 A27,27 0 0 1 441,442 Z" />
+                <path android:fillColor="#FFFFFF" android:pathData="M533,417 H533 A40,40 0 0 1 573,457 V587 A40,40 0 0 1 533,627 H533 A40,40 0 0 1 493,587 V457 A40,40 0 0 1 533,417 Z" />
+                <path android:fillColor="#FFFFFF" android:pathData="M625,442 H625 A27,27 0 0 1 652,469 V573 A27,27 0 0 1 625,600 H625 A27,27 0 0 1 598,573 V469 A27,27 0 0 1 625,442 Z" />
+                <path android:fillColor="#FFFFFF" android:pathData="M466,461 Q480.5,482 495,447 V510 A14.5,14.5 0 0 0 466,510 Z" />
+                <path android:fillColor="#FFFFFF" android:pathData="M571,597 Q585.5,563 600,581 V533 A14.5,14.5 0 0 1 571,533 Z" />
+            </group>
+        </group>
+    </group>
+</vector>
