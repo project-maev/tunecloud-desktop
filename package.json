@@ -1,7 +1,7 @@
 {
   "name": "tunecloud-desktop",
   "productName": "TuneCloud",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "TuneCloud — музыка из Telegram на компьютере",
   "author": "TuneCloud",
   "private": true,

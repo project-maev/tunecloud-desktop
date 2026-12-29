@@ -5,12 +5,13 @@
 // 23.12 (владелец: «продумай защиты, сделай как правильно»): разрешения — только самому плееру (не рекламе в рамке), реклама сама
 // ничего не открывает (openFromPage), <webview> — никогда, «предохранители» Electron (package.json electronFuses: программу нельзя запустить как node / подложить ей код /
 // подменить её файлы), проверка новой версии раз в сутки (старый Chromium внутри — дыры; ставит человек сам, со страницы выпусков).
-const { app, BrowserWindow, Menu, shell, nativeTheme, session, dialog, net } = require("electron");
+const { app, BrowserWindow, Menu, shell, nativeTheme, session, dialog, net, protocol } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-const ORIGIN = "https://tune-cloud-1.fly.dev";
+const ORIGIN = "https://tune-cloud.uk";
+const OLD_ORIGIN = "https://tune-cloud-1.fly.dev"; // до 0.9.0; отключён 29.12.2026 — только забрать вход (moveFromOld)
 const START = `${ORIGIN}/app`;
 const OFFLINE = path.join(__dirname, "offline.html");
 const OFFLINE_URL = pathToFileURL(OFFLINE).href;
@@ -68,7 +69,50 @@ function saveBounds(win) {
 let win = null;
 let quitting = false;
 
+// ПЕРЕЕЗД НА СВОЙ АДРЕС (29.12, 0.9.0): вход и настройки браузер хранит отдельно для каждого адреса — без переноса человек вошёл бы
+// заново. Один раз, до первого окна: пустая страница «старого» адреса (отдаём сами, в интернет не ходим — работает и когда старый
+// адрес отключён, и без сети) → память → пустая страница нового → память туда. Человек уже вошёл на новом — не трогаем. Скачанные песни
+// зашифрованы ключом, который не вынуть, — докачаются сами (поэтому tc.offMeta, учёт файлов, не переносим); старые потом стираем.
+const movedFile = () => path.join(app.getPath("userData"), "moved.json");
+let moving = false;
+async function moveFromOld() {
+  if (fs.existsSync(movedFile())) return null;
+  const done = () => fs.writeFileSync(movedFile(), JSON.stringify({ to: ORIGIN }));
+  if (!fs.existsSync(path.join(app.getPath("userData"), "Local Storage"))) return done(), null; // первая установка
+  moving = true;
+  const blank = '<!doctype html><meta charset="utf-8"><title>TuneCloud</title>';
+  const tmp = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } });
+  let timer;
+  protocol.handle("https", () => new Response(blank, { headers: { "content-type": "text/html" } }));
+  const work = async () => {
+    const js = (code) => tmp.webContents.executeJavaScript(code);
+    await tmp.loadURL(`${OLD_ORIGIN}/tc-move`);
+    const data = await js('JSON.stringify(Object.entries(localStorage).filter(([k]) => k !== "tc.offMeta"))');
+    await tmp.loadURL(`${ORIGIN}/tc-move`);
+    const ok = await js(`(() => {
+      const d = ${data};
+      if (!localStorage.getItem("tc.homeToken")) for (const [k, v] of d) localStorage.setItem(k, v);
+      return d.every(([k]) => localStorage.getItem(k) !== null) || !!localStorage.getItem("tc.homeToken");
+    })()`);
+    if (!ok) return;
+    session.defaultSession.flushStorageData();
+    done();
+    await session.defaultSession.clearStorageData({ origin: OLD_ORIGIN });
+  };
+  try {
+    await Promise.race([work(), new Promise((_, no) => (timer = setTimeout(() => no(new Error("долго")), 10_000)))]);
+  } catch {
+    /* не вышло — войдёт заново; следующий запуск попробует ещё раз */
+  } finally {
+    clearTimeout(timer);
+    protocol.unhandle("https");
+    moving = false;
+  }
+  return tmp; // закрыть ПОСЛЕ открытия главного окна: без окон Windows завершила бы программу
+}
+
 function createWindow() {
+  if (moving) return;
   const b = loadBounds();
   win = new BrowserWindow({
     ...b,
@@ -177,7 +221,7 @@ else {
   app.on("web-contents-created", (_e, wc) => {
     wc.on("will-attach-webview", (e) => e.preventDefault());
   });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     // странице — только то, что нужно плееру: не гасить экран с текстом, копировать ссылку, весь экран. Спрашивает именно плеер (наш
     // адрес), а не реклама в рамке на той же странице: у рамки свой адрес (requestingUrl / requestingOrigin)
     const allow = new Set(["clipboard-sanitized-write", "fullscreen", "screen-wake-lock"]);
@@ -185,7 +229,9 @@ else {
     session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => allow.has(perm) && !!wc && ours(origin || wc.getURL()));
     session.defaultSession.on("will-download", (e) => e.preventDefault()); // файлов не даём (invariants «ЗАГРУЗКИ»)
     menu();
-    createWindow();
+    const tmp = await moveFromOld();
+    if (!win) createWindow();
+    tmp?.destroy();
     checkUpdate();
     setInterval(checkUpdate, 24 * 3600_000).unref?.();
   });

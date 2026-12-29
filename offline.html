@@ -23,7 +23,7 @@
               en: ["No internet connection", "Check your connection — TuneCloud will open by itself.", "Retry"] }[l];
   if (T) { t.textContent = T[0]; d.textContent = T[1]; b.textContent = T[2]; }
   const to = new URLSearchParams(location.search).get("to");
-  const go = () => { if (to && to.startsWith("https://tune-cloud-1.fly.dev/")) location.href = to; };
+  const go = () => { if (to && to.startsWith("https://tune-cloud.uk/")) location.href = to; };
   b.onclick = go;
   addEventListener("online", go);
   setInterval(() => navigator.onLine && go(), 15000);
