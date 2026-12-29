@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.MutableContextWrapper;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -22,6 +23,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
@@ -74,7 +76,63 @@ public class MainActivity extends Activity {
             if (web.getParent() instanceof ViewGroup) ((ViewGroup) web.getParent()).removeView(web);
         }
         setContentView(web);
-        if (fresh) web.loadUrl(getString(R.string.launchUrl));
+        if (fresh) moveFromOld(web, getString(R.string.launchUrl));
+    }
+
+    // ── ПЕРЕЕЗД НА СВОЙ АДРЕС (29.12, версия 3) ──
+    // Вход и настройки окно хранит отдельно для каждого адреса — без переноса человек вошёл бы заново. Один раз: пустая страница
+    // «старого» адреса (текст даём сами, в интернет не ходим — старый адрес отключён) → память → пустая страница нового → память туда.
+    // Уже вошёл на новом — не трогаем. Скачанные песни зашифрованы ключом, который не вынуть, — докачаются сами (tc.offMeta не нужен).
+    private static final String OLD_SITE = "https://tune-cloud-1.fly.dev";
+    private static final String BLANK = "<!doctype html><title>TuneCloud</title>";
+
+    private void moveFromOld(WebView v, String start) {
+        SharedPreferences prefs = getSharedPreferences("address", MODE_PRIVATE);
+        if (prefs.getBoolean("moved", false)) {
+            v.loadUrl(start);
+            return;
+        }
+        v.setWebViewClient(new WebViewClient() {
+            private int step;
+
+            private void open() {
+                if (step == 9) return;
+                step = 9;
+                v.setWebViewClient(new Client());
+                v.loadUrl(start);
+                v.postDelayed(v::clearHistory, 1500); // «Назад» не ведёт на пустые страницы переезда
+            }
+
+            {
+                v.postDelayed(this::open, 5000); // не вышло — войдёт заново, следующий запуск попробует ещё раз
+            }
+
+            @Override
+            public void onPageFinished(WebView w, String url) {
+                if (step == 0) {
+                    step = 1;
+                    w.evaluateJavascript("Object.entries(localStorage).filter(function(e){return e[0]!=='tc.offMeta'})", data -> {
+                        if (step != 1) return;
+                        step = 2;
+                        saved = data == null || "null".equals(data) ? "[]" : data;
+                        w.loadDataWithBaseURL(BuildConfig.SITE + "/", BLANK, "text/html", "utf-8", null);
+                    });
+                } else if (step == 2) {
+                    step = 3;
+                    w.evaluateJavascript("(function(d){if(!localStorage.getItem('tc.homeToken'))d.forEach(function(e){localStorage.setItem(e[0],e[1])});"
+                            + "return true})(" + saved + ")", ok -> {
+                        if ("true".equals(ok)) {
+                            prefs.edit().putBoolean("moved", true).apply();
+                            WebStorage.getInstance().deleteOrigin(OLD_SITE);
+                        }
+                        open();
+                    });
+                }
+            }
+
+            private String saved = "[]";
+        });
+        v.loadDataWithBaseURL(OLD_SITE + "/", BLANK, "text/html", "utf-8", null);
     }
 
     @SuppressLint("SetJavaScriptEnabled")

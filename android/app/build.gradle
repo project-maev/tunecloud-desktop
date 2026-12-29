@@ -5,7 +5,7 @@
 plugins { id "com.android.application" }
 
 def ver = new groovy.json.JsonSlurper().parse(file("../version.json"))
-def site = "https://tune-cloud-1.fly.dev"
+def site = "https://tune-cloud.uk"
 
 android {
     namespace "app.tunecloud.android"
